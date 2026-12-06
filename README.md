@@ -1,6 +1,6 @@
 # Netis NC63 (V3.0.0.3327) — Security Advisories
 
-This repository documents four independently discovered vulnerabilities in the **Netis NC63** router
+This repository documents eight independently discovered vulnerabilities in the **Netis NC63** router
 firmware **V3.0.0.3327**. All issues were found by static reverse engineering of the firmware image
 together with dynamic verification on an emulated device (QEMU system emulation of the original firmware;
 no physical hardware was modified). Every advisory contains a non-destructive proof of concept.
@@ -24,9 +24,13 @@ no physical hardware was modified). Every advisory contains a non-destructive pr
 | # | Advisory | CWE | CVSS 3.1 |
 |---|---|---|---|
 | 1 | [Unauthenticated hidden diagnostic endpoint enables telnetd and yields a root shell](01-mptoolenable-telnet-backdoor/) | `CWE-306` | 8.8 |
-| 2 | [Pre-authentication stack buffer overflow with program-counter control in the generic MIB value parser of skk_set.cgi](03-http-param-parser-overflow/) | `CWE-121` | 8.8 |
-| 3 | [Unauthenticated OS command injection in the Wake-on-LAN and WPS-PIN handlers of skk_set.cgi](04-wakeup-wps-command-injection/) | `CWE-78` | 8.8 |
-| 4 | [Unauthenticated OS command injection via an incomplete blacklist in the ping/traceroute tool of skk_set.cgi](05-tools-ping-injection/) | `CWE-78` | 8.8 |
+| 2 | [Pre-authentication stack buffer overflow in the request-URI parser of netis.cgi](02-main-uri-parser-overflow/) | `CWE-121` | 6.5 |
+| 3 | [Pre-authentication stack buffer overflow with program-counter control in the generic MIB value parser of skk_set.cgi](03-http-param-parser-overflow/) | `CWE-121` | 8.8 |
+| 4 | [Unauthenticated OS command injection in the Wake-on-LAN and WPS-PIN handlers of skk_set.cgi](04-wakeup-wps-command-injection/) | `CWE-78` | 8.8 |
+| 5 | [Unauthenticated OS command injection via an incomplete blacklist in the ping/traceroute tool of skk_set.cgi](05-tools-ping-injection/) | `CWE-78` | 8.8 |
+| 6 | [Pre-authentication stack buffer overflow in the port forwarding handler (portFwList)](07-portfw-stack-overflow/) | `CWE-121` | 6.5 |
+| 7 | [Unbounded Base64 encoder output causes stack buffer overflows at five call sites](09-base64-encoder-stack-overflow/) | `CWE-121` | 6.5 |
+| 8 | [Unauthenticated destruction of arbitrary System V shared memory segments through an unvalidated shmid parameter](11-shmid-shm-destroy/) | `CWE-1284` | 7.1 |
 
 Directory names retain the internal finding numbers, so the paths do not match the order above.
 
@@ -42,6 +46,9 @@ All four advisories share that precondition, but each has its own distinct defec
 - **#2** — `strcpy()` / width-less `sscanf()` of a POST value into a stack buffer, reachable to saved control data.
 - **#3** — `sprintf()` into a shell command with **no filtering at all** (`wakeup_mac`, `pin_host`).
 - **#4** — `sprintf()` into a shell command behind an **incomplete blacklist** that omits `;` and `$()`.
+- **#6** — five unbounded `strcpy()` calls building the port-forwarding record in a 128-byte frame.
+- **#7** — an internal Base64 encoder with no destination-capacity argument, feeding five fixed-size buffers.
+- **#8** — a request-supplied shared-memory id trusted without validation and passed to `shmctl(IPC_RMID)`.
 
 Advisories #3 and #4 are separate handlers with separate argument sets, and the two differ in kind (no
 filter versus an incomplete one); fixing either leaves the other exploitable.
@@ -74,6 +81,10 @@ parameter.
 | `03-http-param-parser-overflow/` | Advisory, PoC that demonstrates program-counter control |
 | `04-wakeup-wps-command-injection/` | Advisory, PoC script |
 | `05-tools-ping-injection/` | Advisory, PoC script |
+| `02-main-uri-parser-overflow/` | Advisory only — no PoC or raw log in this repository |
+| `07-portfw-stack-overflow/` | Advisory, transcribed serial-console excerpt |
+| `09-base64-encoder-stack-overflow/` | Advisory, transcribed crash excerpt, disassembly notes |
+| `11-shmid-shm-destroy/` | Advisory only — no PoC or raw log in this repository |
 
 ## License
 
@@ -82,3 +93,10 @@ The advisory text is released under CC BY 4.0; the proof-of-concept code under t
 
 All proof-of-concept code is non-destructive and intended for authorized testing against devices you own
 or are explicitly permitted to test.
+
+## Evidence notes
+
+Four advisories carry a PoC script or a raw capture; two (`02`, `11`) carry neither, and their READMEs say
+so explicitly rather than implying evidence that is not present. Two serial captures (`07`, `09`) are
+transcribed excerpts because the original serial log was truncated by a device reboot; this is stated in
+each file. No log from one finding has been reused for another.

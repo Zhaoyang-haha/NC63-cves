@@ -166,3 +166,156 @@ https://github.com/Zhaoyang-haha/NC63-cves/tree/main/05-tools-ping-injection
    payload length.
 4. **Keep the descriptions above in sync with the repository.** Each advisory's `README.md` carries the
    same technical facts; a reviewer may compare them.
+
+---
+---
+
+# Additional entries — NC63-F2, F7, F9, F11
+
+## ENTRY 5 — NC63-F2
+
+### Vendor
+```
+Netis
+```
+
+### Product
+```
+NC63
+```
+
+### Version or Commit
+```
+V3.0.0.3327
+```
+
+### Vulnerability Class
+```
+Stack-based Buffer Overflow (CWE-121)
+```
+
+### Description
+```
+A stack-based buffer overflow vulnerability was discovered in Netis NC63 firmware V3.0.0.3327. Before any authentication logic, main() of netis.cgi splits REQUEST_URI on "/" with strtok() and copies each segment into a fixed 32-byte stack buffer with strcpy(), without a length check. A segment longer than 32 bytes overwrites adjacent stack slots including the saved return address, and the process dies during request parsing. Root cause: main() at 0x00404cf8 tokenises the URI and performs successive strcpy() calls into a chain of 0x20-byte stack buffers. The stack layout places the saved $ra two slots above the last buffer. The crash registers show the overwritten return address built from the attacker bytes. The parse happens on every CGI request, including requests for endpoints that do not exist, so the overflow is unconditional. Impact: Unauthenticated denial of service on every CGI request, plus corruption of saved control data. Program-counter control is constrained because a URI segment cannot contain NUL and must remain a valid request path, so the demonstrated impact is availability. Proposed CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H (6.5). A non-destructive proof of concept and the full technical analysis are published in the advisory linked below.
+```
+
+### Advisory / Exploit / Proof-of-Concept
+```
+https://github.com/Zhaoyang-haha/NC63-cves/tree/main/02-main-uri-parser-overflow
+```
+
+---
+
+## ENTRY 6 — NC63-F7
+
+### Vendor
+```
+Netis
+```
+
+### Product
+```
+NC63
+```
+
+### Version or Commit
+```
+V3.0.0.3327
+```
+
+### Vulnerability Class
+```
+Stack-based Buffer Overflow (CWE-121)
+```
+
+### Description
+```
+A stack-based buffer overflow vulnerability was discovered in Netis NC63 firmware V3.0.0.3327. The port forwarding handler FUN_004123c4 concatenates five request fields (ipAddr, proto, extPort, intPort and the Base64-decoded comment) into a 128-byte stack buffer with unguarded strcpy() calls. The saved return address lies 296 bytes above the buffer. A single long field overflows the frame, and the CGI dies inside the handler with a wild write. Root cause: FUN_004123c4 builds the record in a 0x180-byte frame: strcpy(dst, ipAddr), then appends proto, extPort, intPort and finally the decoded comment with further strcpy() calls. The buffer starts at $fp+0x54, the saved $fp is at 292 and the saved $ra at 296. The comment decoder FUN_00402bd4 also has no output bound, so the final copy length is attacker-controlled. Impact: Unauthenticated denial of service and corruption of saved control data with attacker bytes. The handler is one of the most reachable surfaces of the device. Code execution is not claimed because the saved return address was not controlled in testing. Proposed CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H (6.5). A serial-console capture showing the fault inside the handler and the full technical analysis are published in the advisory linked below.
+```
+
+### Advisory / Exploit / Proof-of-Concept
+```
+https://github.com/Zhaoyang-haha/NC63-cves/tree/main/07-portfw-stack-overflow
+```
+
+---
+
+## ENTRY 7 — NC63-F9
+
+### Vendor
+```
+Netis
+```
+
+### Product
+```
+NC63
+```
+
+### Version or Commit
+```
+V3.0.0.3327
+```
+
+### Vulnerability Class
+```
+Stack-based Buffer Overflow (CWE-121)
+```
+
+### Description
+```
+A stack-based buffer overflow vulnerability was discovered in Netis NC63 firmware V3.0.0.3327. The firmware contains its own Base64 encoder FUN_00402f84 which writes four output bytes for every three input bytes and takes no destination-capacity argument. Five call sites pass strings whose length is attacker- or driver-controlled into fixed-size stack buffers of 68, 64, 256, 64 and 64 bytes. The strongest site encodes the SSID into a 68-byte buffer that sits only 76 bytes below the saved return address, so an SSID of 58 bytes or more overwrites it. Root cause: FUN_00402f84(dst, src, n) always emits 4*ceil(n/3) bytes and cannot fail. Call sites: FUN_00408c7c (skk_get wlanInfo) encodes the SSID into a 68-byte buffer at $fp+0x228; FUN_0040b138 (arpList) into 64 bytes; a getter case 0x10 into 256 bytes; FUN_00411aac (dhcpRsvdIpList=keep_all) into 64 bytes; FUN_00413a50 (skk_survey) into 64/96 bytes. The SSID write path (quick_set) performs a plain strcpy into the MIB without checking the 32-byte field, so the length is fully attacker-controlled. Impact: Unauthenticated memory corruption in a root process with attacker-controlled content, plus a demonstrated dereference of attacker bytes. Where a long SSID survives the write path, the getter reaches its saved return address (58-byte threshold). This is the encoder FUN_00402f84, the opposite direction from CVE-2026-76070 which concerns the decoder FUN_00402bd4; the two functions are distinct and a patch to one does not affect the other. Proposed CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H (6.5). A serial-console crash capture, disassembly notes and the full technical analysis are published in the advisory linked below.
+```
+
+### Advisory / Exploit / Proof-of-Concept
+```
+https://github.com/Zhaoyang-haha/NC63-cves/tree/main/09-base64-encoder-stack-overflow
+```
+
+---
+
+## ENTRY 8 — NC63-F11
+
+### Vendor
+```
+Netis
+```
+
+### Product
+```
+NC63
+```
+
+### Version or Commit
+```
+V3.0.0.3327
+```
+
+### Vulnerability Class
+```
+Improper Validation of Specified Quantity in Input (CWE-1284)
+```
+
+### Description
+```
+An input validation vulnerability was discovered in Netis NC63 firmware V3.0.0.3327. The firmware upload handlers accept a shmid request parameter and pass it to shmat() and, on several paths, to shmctl(shmid, IPC_RMID, 0) without validating that the segment belongs to the upload logic. An unauthenticated attacker can therefore destroy any System V shared memory segment on the device, including the apmib MIB segment shared by boa and the configuration daemons. Root cause: FUN_004144dc (shared by upload_fw.cgi and upload_config.cgi) reads "shmid" from the request, calls shmat(shmid, ...) and, when the segment magic does not match or the upload is aborted, calls shmctl(shmid, IPC_RMID, 0). Disassembly anchors: 0x414648 (isUpgrade test), 0x414690 and 0x4147e4 (shmat), 0x4146c4 and the stop-upload path (shmctl with cmd=0=IPC_RMID). No ownership, range or identity check is performed. Impact: Unauthenticated integrity/availability attack on the configuration subsystem: after the MIB segment is removed, new apmib_init() calls create a fresh default segment, so the running configuration and the configuration seen by new processes diverge (lost settings, daemon misbehaviour). Segments owned by unrelated services can also be destroyed. Proposed CVSS:3.1/AV:A/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:H (7.1). A non-destructive proof of concept and the full technical analysis are published in the advisory linked below.
+```
+
+### Advisory / Exploit / Proof-of-Concept
+```
+https://github.com/Zhaoyang-haha/NC63-cves/tree/main/11-shmid-shm-destroy
+```
+
+---
+
+## Note on evidence coverage for entries 5–8
+
+| Entry | PoC script in repo | Raw capture in repo |
+|---|---|---|
+| 5 (F2) | no | no — README states this |
+| 6 (F7) | no | yes — transcribed serial excerpt |
+| 7 (F9) | no | yes — transcribed crash excerpt + disassembly notes |
+| 8 (F11) | no | no — README states this |
+
+Entries 5 and 8 are the thinnest of the eight. If the reviewing CNA asks for a capture, the internal
+research archive holds the original run; it was not part of the material used to build this repository.

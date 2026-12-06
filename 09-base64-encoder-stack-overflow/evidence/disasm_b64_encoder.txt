@@ -1,0 +1,27 @@
+FIND-0009 static evidence — Base64 encoder FUN_00402f84 and its call sites
+Environment: Ghidra disassembly of /bin/netis.cgi, Netis NC63 V3.0.0.3327 (MIPS32 LE, uClibc, no PIE)
+NOTE: transcribed from the analysis notes; addresses are as recorded in that session.
+
+Function signature
+  FUN_00402f84(dst, src, n)            — no destination-capacity argument
+
+Output size
+  always 4 * ceil(n / 3) bytes; the function cannot fail and returns no error indicator.
+  Consequence: the caller must guarantee the destination is large enough, and none of the
+  call sites below does.
+
+Call sites and destination buffers
+  A) FUN_00408c7c  (skk_get wlanInfo)        68 bytes  at $fp+0x228   <- saved $ra 76 bytes above
+  B) FUN_0040b138  (arpList)                 64 bytes
+  C) getter case 0x10                       256 bytes
+  D) FUN_00411aac  (dhcpRsvdIpList=keep_all) 64 bytes
+  E) FUN_00413a50  (skk_survey)             64 / 96 bytes
+
+Reachability of input length
+  The SSID is written into the MIB by the skk_set.cgi quick_set path with a plain strcpy into a
+  32-byte field, without a length check. The length encoded at site A is therefore fully
+  attacker-controlled and unauthenticated.
+
+Failure threshold at site A
+  4*ceil(n/3) >= 68  =>  n >= 51 bytes encoded  =>  an SSID of 58 bytes or more reaches the
+  saved return address given the 76-byte gap.

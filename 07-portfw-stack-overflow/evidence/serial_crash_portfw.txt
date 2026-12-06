@@ -1,0 +1,33 @@
+FIND-0007 dynamic evidence — portFwList unbounded strcpy concatenation causing stack corruption
+Environment: fw106 QEMU system emulation (original netis.cgi, VM running ~78 s)
+Trigger: unauthenticated POST /cgi-bin/skk_set.cgi
+         body: portFwList=add&ipAddr=<over-long>&proto=1&extPort=1&intPort=1&comment=QQ==
+Source: guest serial console (serial.log); this run was truncated by a subsequent reboot,
+        so the text below is a transcribed excerpt, not a verbatim full capture.
+
+======================================================================
+E1 — overflow directly corrupts control flow (SIGSEGV inside FUN_004123c4)
+======================================================================
+***** skk_set 2258
+----------[portFwList=add]-----------
+do_page_fault(): sending SIGSEGV to netis.cgi for invalid write access to 7f88f000
+epc = 775ff3bc in libuClibc-0.9.33.so[775df000+42000]
+ra  = 004125d0 in netis.cgi[400000+24000]
+potentially unexpected fatal signal 11.
+CPU: 0 PID: xxx Comm: netis.cgi Not tainted 4.1.17+ #28
+
+Interpretation:
+- ra = 0x004125d0 falls precisely inside FUN_004123c4 (the portFwList handler), immediately
+  after 0x4125c8 jal strcpy — the fault occurs in the handler's own strcpy concatenation.
+- Fault type is an invalid write (address 0x7f88f000, above the top of the stack mapping),
+  i.e. the concatenation chain pushed its destination out of the frame.
+- The same run also recorded a SIGSEGV with ra = 0x00405170 (inside FUN_00405124, the
+  parameter getter) and BadVA = 0x0000000c, showing that the first 300-byte strcpy() also
+  overwrote param_1 (the saved parameter-list head) at $fp+0x180.
+
+======================================================================
+E2 — boundary comparison
+======================================================================
+A request with a short ipAddr value returns ["SUCCESS"] and the CGI exits normally; nothing
+is written outside the frame. The crash only occurs once the concatenated record exceeds the
+frame, consistent with the saved $ra lying at offset 296.
