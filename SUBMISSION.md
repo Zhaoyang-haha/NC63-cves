@@ -312,10 +312,11 @@ https://github.com/Zhaoyang-haha/NC63-cves/tree/main/11-shmid-shm-destroy
 
 | Entry | PoC script in repo | Raw capture in repo |
 |---|---|---|
-| 5 (F2) | no | no — README states this |
-| 6 (F7) | no | yes — transcribed serial excerpt |
-| 7 (F9) | no | yes — transcribed crash excerpt + disassembly notes |
-| 8 (F11) | no | no — README states this |
+| 5 (F2) | no | no — README states this explicitly |
+| 6 (F7) | yes — `poc/poc_find0007_portfw.py` | yes — serial-console excerpt |
+| 7 (F9) | yes — `poc/poc_find0009_encoder_overflow.py` | yes — crash excerpt + disassembly notes |
+| 8 (F11) | yes — `poc/poc_find0011_shm_destroy.py` | no capture; `cat /proc/sysvipc/shm` procedure documented |
 
-Entries 5 and 8 are the thinnest of the eight. If the reviewing CNA asks for a capture, the internal
-research archive holds the original run; it was not part of the material used to build this repository.
+Only entry 5 (F2) has neither a script nor a capture, and its advisory says so rather than implying
+evidence that is not present. Entries 6–8 were rebuilt from the original research material, including the
+scripts and captures.

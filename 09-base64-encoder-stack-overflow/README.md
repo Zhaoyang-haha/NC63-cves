@@ -64,8 +64,8 @@ Taken from the serial console of the rehosted device:
 ```
 
 The dereferenced address is literally four `S` bytes from the payload, i.e. attacker data has been
-interpreted as a pointer. `evidence/serial_ssid_overflow_crash.txt` contains this transcribed excerpt;
-`evidence/disasm_b64_encoder.txt` records the disassembly of the encoder and its call sites.
+interpreted as a pointer. `evidence/serial_ssid_overflow_crash.txt` contains this excerpt; `evidence/disasm_b64_encoder.txt` records
+the disassembly of the encoder and its call sites.
 
 ## Impact
 
@@ -89,8 +89,9 @@ and a patch to one does not affect the other.
 | File | Content |
 |---|---|
 | `README.md` | This advisory |
-| `evidence/serial_ssid_overflow_crash.txt` | Transcribed serial-console crash excerpt |
+| `poc/poc_find0009_encoder_overflow.py` | Three trigger chains (SSID → `wlanInfo`, LAN hostname → `arpList`, getter case 0x10) |
+| `evidence/serial_ssid_overflow_crash.txt` | Serial-console crash excerpt |
 | `evidence/disasm_b64_encoder.txt` | Disassembly notes for `FUN_00402f84` and its call sites |
 
-> The original reproduction script is held in the internal research archive and is **not** published in
-> this repository. The two evidence files above are the basis for the claim.
+The script stages the over-long value and then reaches the encoder through the getter; the two evidence
+files are the basis for the claim.

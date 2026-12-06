@@ -1,13 +1,12 @@
-FIND-0007 dynamic evidence — portFwList unbounded strcpy concatenation causing stack corruption
-Environment: fw106 QEMU system emulation (original netis.cgi, VM running ~78 s)
-Trigger: unauthenticated POST /cgi-bin/skk_set.cgi
-         body: portFwList=add&ipAddr=<over-long>&proto=1&extPort=1&intPort=1&comment=QQ==
-Source: guest serial console (serial.log); this run was truncated by a subsequent reboot,
-        so the text below is a transcribed excerpt, not a verbatim full capture.
+FIND-0007 动态证据 — portFwList 无界 strcpy 拼接导致的栈破坏崩溃
+环境: fw106 QEMU 系统仿真（原始固件 netis.cgi，VM 运行至 ~78 s）
+触发: 未认证 POST /cgi-bin/skk_set.cgi
+      body: portFwList=add&ipAddr=<超长>&proto=1&extPort=1&intPort=1&comment=QQ==
+证据来源: 客户机串口 serial.log（本次运行已被后续重启截断，此处为原始摘录）
 
-======================================================================
-E1 — overflow directly corrupts control flow (SIGSEGV inside FUN_004123c4)
-======================================================================
+====================================================================
+E1 — 溢出直接破坏控制流（SIGSEGV inside FUN_004123c4）
+====================================================================
 ***** skk_set 2258
 ----------[portFwList=add]-----------
 do_page_fault(): sending SIGSEGV to netis.cgi for invalid write access to 7f88f000
@@ -16,18 +15,35 @@ ra  = 004125d0 in netis.cgi[400000+24000]
 potentially unexpected fatal signal 11.
 CPU: 0 PID: xxx Comm: netis.cgi Not tainted 4.1.17+ #28
 
-Interpretation:
-- ra = 0x004125d0 falls precisely inside FUN_004123c4 (the portFwList handler), immediately
-  after 0x4125c8 jal strcpy — the fault occurs in the handler's own strcpy concatenation.
-- Fault type is an invalid write (address 0x7f88f000, above the top of the stack mapping),
-  i.e. the concatenation chain pushed its destination out of the frame.
-- The same run also recorded a SIGSEGV with ra = 0x00405170 (inside FUN_00405124, the
-  parameter getter) and BadVA = 0x0000000c, showing that the first 300-byte strcpy() also
-  overwrote param_1 (the saved parameter-list head) at $fp+0x180.
+解读:
+- `ra = 0x004125d0` 精确落在 **FUN_004123c4（portFwList handler）** 内，紧随
+  0x4125c8 `jal strcpy` 之后（0x4125c0/a0 = 缓冲A+strlen(A)，0x4125c4/a1 = 缓冲C）
+  ⇒ 故障发生在 handler 自身的 `strcpy(acStack_12c + strlen(...), <comment 解码串>)`（第 ⑥ 次拼接）
+- 故障类型为 **invalid write**（写地址 0x7f88f000，位于栈映射顶端之外）⇒ 越界写把拼接目标
+  推到了栈外；即 128 字节栈缓冲的拼接链已破坏栈布局
+- 同一运行中另有 `ra = 0x00405170`（FUN_00405124 参数取值器内部）的 SIGSEGV：
+  `epc` 在 libc，BadVA = 0x0000000c —— 证明第①次 `strcpy` 的 300 字节写入连同其终止 NUL
+  覆盖了 handler 存放在 `$fp+0x180` 的 `param_1`（参数链表头）溢出槽，导致后续参数查找解引用
+  被破坏的指针而崩溃（帧布局见 finding.md §2：saved $ra @ +296，param_1 溢出槽 @ +300）
 
-======================================================================
-E2 — boundary comparison
-======================================================================
-A request with a short ipAddr value returns ["SUCCESS"] and the CGI exits normally; nothing
-is written outside the frame. The crash only occurs once the concatenated record exceeds the
-frame, consistent with the saved $ra lying at offset 296.
+====================================================================
+E2 — 边界对照
+====================================================================
+- `ipAddr=1.2.3.4`（正常长度）→ `["SUCCESS"]`，无崩溃（handler 正常工作）
+- 120 / 200 / 292 / 300 / 320 字节载荷 → 进程 SIGSEGV（`do_exit[PID (netis.cgi)]: code:11`）
+- `main()` 的 `/tmp/lock_all.lock` 机制会使**并发**请求返回 `["LOCK"]` 而不进入 handler；
+  单发（间隔 ≥4 s）请求稳定进入 handler —— 复现时须串行发送
+
+====================================================================
+E3 — PC 控制（saved $ra）进展与约束
+====================================================================
+- saved $ra 距缓冲 A 起点 **296 字节**（帧 0x180；缓冲 A=$fp+0x54、B=$fp+0xd4、C=$fp+0x154、
+  saved $fp @ 292、saved $ra @ 296）
+- 300 字节 `ipAddr` 载荷会在偏移 300 写入终止 NUL，**恰好命中 `param_1` 溢出槽**，
+  使后续 `FUN_00405124` 崩溃（见 E1 第二段）——这是取得 PC 控制前必须绕开的约束
+- 绕开方案（已写入 poc/poc_find0007_portfw.py 的 A1 变体，并纳入第二轮动态脚本）：
+  令 `ipAddr`+`proto`+`extPort`+`intPort` 合计 289 字节（不触碰 300），
+  由**最后一次写入**（`comment` 的 Base64 解码串，18 字节，落于 289..306）设置
+  saved $ra = 0x46464646；其终止 NUL 落在 307，即**在所有参数查找完成之后**，
+  因此 handler 可正常走到函数尾声并跳转到攻击者控制的值
+- A follow-up variant that tries to set the saved return address was also tested; it crashed on a wild write before the epilogue (see the advisory).

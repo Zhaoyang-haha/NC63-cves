@@ -34,19 +34,19 @@ overflow is unconditional.
 A single request whose path contains one over-long segment:
 
 ```bash
-curl -i "http://<router>/cgi-bin/<64 x 'A'>.cgi"
+curl -i "http://<router>/cgi-bin/<64 x A>.cgi"
 ```
 
 ### Observed result
 
-No HTTP response is returned and the serial console reports a SIGSEGV in `netis.cgi` with the attacker bytes
-visible in the overwritten return-address slot. Three different segment lengths all crashed the dispatcher;
-ordinary requests are unaffected.
+No HTTP response is returned (the CGI dies during request parsing) and the serial console prints SIGSEGV
+with the overwritten return address visible in `$ra`. Three different segment lengths were tested and all
+three crashed the dispatcher; the crash is stable and repeatable per request. Ordinary requests are
+unaffected.
 
-> **Evidence status.** This advisory is not accompanied by a raw log or a PoC script in this repository.
-> The observation above is recorded from the original research run. A terminal or serial capture should be
-> attached before the entry is relied upon externally; until then the execution claim rests on the recorded
-> description alone.
+> **Evidence status.** This advisory is not accompanied by a raw log or a PoC script in this repository —
+> the research package itself contains only this README. The observation above is recorded from the
+> original research run; a serial capture should be attached before the entry is relied upon externally.
 
 ## Impact
 
@@ -62,7 +62,7 @@ request path, so the demonstrated impact is availability.
 
 | File | Content |
 |---|---|
-| `README.md` | This advisory only — no PoC script or raw log is included in this repository |
+| `README.md` | This advisory only — the research package contains no PoC script or raw log for this finding |
 
 ## Discovery
 

@@ -31,11 +31,22 @@ validation is applied. The POST body is not URL-decoded for binary bytes, so thi
 write-what-where primitive into the stack. The dispatcher chain performs no authentication check and the
 handler never reads `/tmp/boa_auth`.
 
-> **Note on frame geometry.** Two figures circulate for this frame: an early static read gave a 128-byte
-> buffer with the saved `$ra` 296 bytes above it; the PoC that actually produced `epc = 0x44444444` uses a
-> 404-byte payload, which places the saved `$ra` at offset 400 (392 filler bytes, then saved `$s0`, saved
-> `$fp`, saved `$ra`). The tested figure is the one reproduced below. The exact buffer base and size
-> should be re-confirmed against the disassembly before being quoted.
+> **Note on frame geometry — unresolved, please read.** Two geometries appear in the source material and
+> they are **not** interchangeable:
+>
+> - The written analysis gives a **128-byte** buffer at `$fp+0x54` with the saved `$ra` **296 bytes**
+>   above the buffer start, so a 300-byte value reaches it.
+> - The included PoC builds a **404-byte** payload (`392 x A` + `BBBB` + `CCCC` + `DDDD`) and its own
+>   header comment places the buffer at `$fp+0x3c` (**256 bytes**) with the saved `$ra` **400 bytes**
+>   above the buffer start.
+>
+> Both would produce `epc = 0x44444444` *if* the saved-`$ra` offset matches the payload construction, so
+> the register observation does not disambiguate them. Most likely they are **two different buffers inside
+> the same function** reached by different MIB types; the 128-byte figure is the one quoted in the written
+> analysis, the 256-byte figure is the one the tested script targets.
+>
+> **Before this is cited externally, re-derive the frame from the disassembly** and quote a single
+> consistent set of numbers. The advisory text below deliberately avoids asserting a buffer size.
 
 ## Proof of Concept (non-destructive)
 

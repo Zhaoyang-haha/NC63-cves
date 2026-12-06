@@ -82,9 +82,9 @@ parameter.
 | `04-wakeup-wps-command-injection/` | Advisory, PoC script |
 | `05-tools-ping-injection/` | Advisory, PoC script |
 | `02-main-uri-parser-overflow/` | Advisory only — no PoC or raw log in this repository |
-| `07-portfw-stack-overflow/` | Advisory, transcribed serial-console excerpt |
-| `09-base64-encoder-stack-overflow/` | Advisory, transcribed crash excerpt, disassembly notes |
-| `11-shmid-shm-destroy/` | Advisory only — no PoC or raw log in this repository |
+| `07-portfw-stack-overflow/` | Advisory, PoC script, serial-console excerpt |
+| `09-base64-encoder-stack-overflow/` | Advisory, PoC script, crash excerpt, disassembly notes |
+| `11-shmid-shm-destroy/` | Advisory, PoC script, documented `proc`-based verification procedure |
 
 ## License
 
@@ -96,7 +96,16 @@ or are explicitly permitted to test.
 
 ## Evidence notes
 
-Four advisories carry a PoC script or a raw capture; two (`02`, `11`) carry neither, and their READMEs say
-so explicitly rather than implying evidence that is not present. Two serial captures (`07`, `09`) are
-transcribed excerpts because the original serial log was truncated by a device reboot; this is stated in
-each file. No log from one finding has been reused for another.
+| Advisory | PoC script | Raw capture |
+|---|:--:|---|
+| `01` | request fragment | serial-console capture |
+| `02` | **none** | **none** — README says so explicitly |
+| `03` | yes | described in README |
+| `04` | yes | described in README |
+| `05` | yes | described in README |
+| `07` | yes | serial-console excerpt |
+| `09` | yes | crash excerpt + disassembly notes |
+| `11` | yes | no capture — verification procedure documented instead |
+
+Only advisory `02` has neither a script nor a capture, and its README states that plainly rather than
+implying evidence that is not present. No log from one finding has been reused for another.

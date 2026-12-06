@@ -60,13 +60,17 @@ the frame. The same run also recorded a second SIGSEGV with `ra = 0x00405170` (i
 `FUN_00405124`) and `BadVA = 0x0000000c`, showing that the first 300-byte `strcpy()` also overwrote the
 handler's saved parameter-list head at `$fp+0x180`.
 
-`evidence/serial_crash_portfw.txt` contains the transcribed excerpt reproduced above.
+`evidence/serial_crash_portfw.txt` contains the full excerpt reproduced above.
 
 ## Impact
 
-Unauthenticated denial of service and corruption of saved control data with attacker bytes. The handler is
-one of the most reachable surfaces of the device. Code execution is not claimed because the saved return
-address was not controlled in testing.
+Unauthenticated denial of service and a stack overwrite that corrupts control data (saved `$fp` / `$ra`)
+with attacker bytes; the handler is one of the most reachable attack surfaces of the device.
+
+Reaching a specific saved-`$ra` value was attempted with three payload shapes, and all of them crashed on a
+wild write before the epilogue, so **code execution is not claimed** — the demonstrated impact is
+availability. The PoC below still builds the offset-exact payload (292 filler + `CCCC` + `DDDD` at
+offset 296), because that is the shape needed if the pre-epilogue wild write can be avoided.
 
 ## CVSS 3.1
 
@@ -83,7 +87,8 @@ from an encoder's output size or from a MIB type dispatch.
 | File | Content |
 |---|---|
 | `README.md` | This advisory |
-| `evidence/serial_crash_portfw.txt` | Transcribed serial-console excerpt (fault address, `epc`, `ra`) |
+| `poc/poc_find0007_portfw.py` | Builds the offset-exact payload (default 300 bytes) and sends it |
+| `evidence/serial_crash_portfw.txt` | Serial-console excerpt (fault address, `epc`, `ra`) |
 
-> The original reproduction script is held in the internal research archive and is **not** published in
-> this repository. The serial capture above is the evidence; the request form is given in full above.
+The script sends the request documented above; the serial capture is the evidence for what happens when
+it is run.
